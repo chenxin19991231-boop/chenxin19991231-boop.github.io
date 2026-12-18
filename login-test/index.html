@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录测试</title>
+<style>
+  body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f6f7f8;color:#111}
+  .box{max-width:380px;margin:40px auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+  h1{font-size:24px;margin:0 0 6px}
+  p{color:#666;margin:0 0 18px;font-size:14px}
+  label{display:block;font-size:14px;margin:14px 0 6px}
+  input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ddd;border-radius:10px;font-size:16px}
+  button{width:100%;padding:13px;border:0;border-radius:10px;font-size:16px;margin-top:14px;cursor:pointer}
+  .primary{background:#07c160;color:#fff}
+  .plain{background:#eee;color:#111}
+  #status{margin-top:16px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>登录测试</h1>
+  <p>55445 jiang 账号系统试用。注册后可直接登录，不用邮箱验证。</p>
+  <label>邮箱</label>
+  <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+  <label>密码（至少 6 位）</label>
+  <input id="password" type="password" autocomplete="current-password" placeholder="设置密码">
+  <button class="primary" onclick="auth('signup')">注册</button>
+  <button class="plain" onclick="auth('login')">登录</button>
+  <button class="plain" onclick="logout()">退出登录</button>
+  <div id="status">还没登录</div>
+</div>
+<script>
+const SUPABASE_URL = "https://dwohxoeluzukfwwcpyon.supabase.co";
+const SUPABASE_KEY = "sb_publishable_M4QtyrGCnaHp-XPDCwneNQ_wHH5TeUJ";
+const statusEl = document.getElementById('status');
+function show(msg){ statusEl.textContent = msg; }
+async function auth(mode){
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  if(!email || password.length < 6){ show('邮箱要填，密码至少 6 位'); return; }
+  const url = mode === 'signup'
+    ? SUPABASE_URL + '/auth/v1/signup'
+    : SUPABASE_URL + '/auth/v1/token?grant_type=password';
+  show(mode === 'signup' ? '注册中…' : '登录中…');
+  const t0 = performance.now();
+  try{
+    const res = await fetch(url, {
+      method:'POST',
+      headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json'},
+      body: JSON.stringify({email, password})
+    });
+    const data = await res.json().catch(()=>({}));
+    const ms = Math.round(performance.now() - t0);
+    if(!res.ok){
+      show('失败（' + ms + 'ms）：' + (data.msg || data.message || data.error_description || res.status));
+      return;
+    }
+    if(data.access_token){
+      localStorage.setItem('mike-store-session', JSON.stringify(data));
+      show('成功，已登录：' + email + '\n用时 ' + ms + 'ms');
+    }else{
+      show('注册成功，请点登录\n用时 ' + ms + 'ms');
+    }
+  }catch(e){
+    show('连不上服务器：' + e.message);
+  }
+}
+function logout(){
+  localStorage.removeItem('mike-store-session');
+  show('已退出登录');
+}
+try{
+  const s = JSON.parse(localStorage.getItem('mike-store-session') || 'null');
+  if(s && s.user && s.user.email) show('已登录：' + s.user.email);
+}catch(e){}
+</script>
+</body>
+</html>
