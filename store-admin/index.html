@@ -30,6 +30,12 @@ button{padding:11px 16px;border:0;border-radius:10px;font-size:15px;cursor:point
 <button class="plain" id="resetBtn" type="button" style="width:100%">忘记密码，发重置邮件</button>
 <div id="status"></div>
 </div>
+<div class="card" id="newPassCard" style="display:none">
+<h1 style="font-size:18px">设置新密码</h1>
+<label>新密码（至少 6 位）</label><input id="newPass" type="password" autocomplete="new-password">
+<button class="go" id="newPassBtn" type="button">保存新密码</button>
+<div id="newPassStatus" style="font-size:13px;color:#555;margin-top:10px"></div>
+</div>
 <div id="orders"></div>
 </div>
 <script>
@@ -87,6 +93,19 @@ document.getElementById("resetBtn").addEventListener("click",function(){
   fetch(SB_URL+"/auth/v1/recover",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:email})})
   .then(function(){document.getElementById("status").textContent="重置邮件已发到 "+email+"，去邮箱点链接设新密码（链接会跳回店页面，设完回来登录）"});
 });
+if(location.hash.indexOf("type=recovery")>=0){
+  var hp=new URLSearchParams(location.hash.slice(1));
+  var rt=hp.get("access_token");
+  if(rt){
+    document.getElementById("newPassCard").style.display="block";
+    document.getElementById("newPassBtn").addEventListener("click",function(){
+      var np=document.getElementById("newPass").value;
+      if(np.length<6){document.getElementById("newPassStatus").textContent="密码至少 6 位";return}
+      fetch(SB_URL+"/auth/v1/user",{method:"PUT",headers:{"apikey":SB_KEY,"Authorization":"Bearer "+rt,"Content-Type":"application/json"},body:JSON.stringify({password:np})})
+      .then(function(r){document.getElementById("newPassStatus").textContent=r.ok?"新密码已保存，用新密码在上面登录":"保存失败，链接可能过期，重新发重置邮件";});
+    });
+  }
+}
 load();
 </script>
 </body>
