@@ -1082,6 +1082,7 @@ addBuyButton("copyOrder","orderPreview","立即购买");
 addBuyButton("copyCartOrder","cartPreview","立即下单");
 document.getElementById("checkoutCancel").addEventListener("click",function(){document.getElementById("checkoutOverlay").style.display="none"});
 document.getElementById("checkoutSubmit").addEventListener("click",function(){
+  var submitBtn=this;if(submitBtn.disabled)return;submitBtn.disabled=true;setTimeout(function(){submitBtn.disabled=false},4000);
   var s=session();if(!curOrder)return;
   var contact=document.getElementById("checkoutContact").value.trim();
   var note=document.getElementById("checkoutNote").value.trim();
@@ -1106,6 +1107,7 @@ document.getElementById("checkoutSubmit").addEventListener("click",function(){
   }).catch(function(){st.textContent="连不上服务器，请重试"});
 });
 document.getElementById("payDone").addEventListener("click",function(){
+  var payBtn=this;if(payBtn.disabled)return;payBtn.disabled=true;setTimeout(function(){payBtn.disabled=false},4000);
   var s=session();if(!curOrder||!curOrder.id)return;
   var st=document.getElementById("payStatus");st.textContent="提交中…";
   var req=s?fetch(SB_URL+"/rest/v1/orders?id=eq."+curOrder.id,{method:"PATCH",headers:Object.assign(headers(s),{"Prefer":"return=minimal"}),body:JSON.stringify({status:"待确认付款"})})
