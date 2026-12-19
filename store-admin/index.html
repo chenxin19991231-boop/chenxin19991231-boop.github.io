@@ -97,12 +97,12 @@ if(location.hash.indexOf("type=recovery")>=0){
   var hp=new URLSearchParams(location.hash.slice(1));
   var rt=hp.get("access_token");
   if(rt){
-    document.getElementById("newPassCard").style.display="block";
+    document.getElementById("newPassCard").style.display="block";document.getElementById("loginCard").style.display="none";
     document.getElementById("newPassBtn").addEventListener("click",function(){
       var np=document.getElementById("newPass").value;
       if(np.length<6){document.getElementById("newPassStatus").textContent="密码至少 6 位";return}
       fetch(SB_URL+"/auth/v1/user",{method:"PUT",headers:{"apikey":SB_KEY,"Authorization":"Bearer "+rt,"Content-Type":"application/json"},body:JSON.stringify({password:np})})
-      .then(function(r){document.getElementById("newPassStatus").textContent=r.ok?"新密码已保存，用新密码在上面登录":"保存失败，链接可能过期，重新发重置邮件";});
+      .then(function(r){document.getElementById("newPassStatus").textContent=r.ok?"新密码已保存，刷新页面用新密码登录":"保存失败，链接可能过期，重新发重置邮件";});
     });
   }
 }
