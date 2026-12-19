@@ -1137,7 +1137,7 @@ document.getElementById("queryBtn").addEventListener("click",function(){
   .then(function(r){return r.json()}).then(function(rows){
     if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="acctOrder">没查到，检查订单号和联系方式是不是下单时填的那个。</div>';return}
     var o=rows[0];
-    var h='<div class="acctOrder">'+new Date(o.created_at).toLocaleString("zh-CN")+' <span class="st">'+esc(o.status)+"</span>\n订单号："+esc(o.order_no)+"\n"+esc(String(o.items||"").replace(/\n（发送给客服微信[^）]*）/,""));
+    var h='<div class="acctOrder">'+new Date(o.created_at).toLocaleString("zh-CN")+' <span class="st">'+esc(o.status)+"</span>\n订单号："+esc(o.order_no)+(o.contact?"\n联系方式："+esc(o.contact):"")+(o.note?"\n备注："+esc(o.note):"")+"\n"+esc(String(o.items||"").replace(/\n（发送给客服微信[^）]*）/,""));
     if(o.delivery)h+='<div class="delivery">发货内容：\n'+esc(o.delivery)+"</div>";
     else h+="\n\n发货内容：店主确认付款后会显示在这里。";
     box.innerHTML=h+"</div>";
