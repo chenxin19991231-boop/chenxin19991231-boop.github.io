@@ -27,6 +27,7 @@ button{padding:11px 16px;border:0;border-radius:10px;font-size:15px;cursor:point
 <label>邮箱</label><input id="email" type="email" autocomplete="email">
 <label>密码</label><input id="pass" type="password" autocomplete="current-password">
 <button class="go" id="loginBtn" type="button">登录</button>
+<button class="plain" id="resetBtn" type="button" style="width:100%">忘记密码，发重置邮件</button>
 <div id="status"></div>
 </div>
 <div id="orders"></div>
@@ -76,9 +77,15 @@ document.getElementById("loginBtn").addEventListener("click",function(){
     body:JSON.stringify({email:email,password:pass})})
   .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
   .then(function(x){
-    if(!x.ok){document.getElementById("status").textContent="登录失败";return}
+    if(!x.ok){document.getElementById("status").textContent="登录失败："+(x.d.msg||x.d.message||x.d.error_description||"邮箱或密码不对");return}
     localStorage.setItem("mike-store-session",JSON.stringify(x.d));load();
   });
+});
+document.getElementById("resetBtn").addEventListener("click",function(){
+  var email=document.getElementById("email").value.trim();
+  if(!email){document.getElementById("status").textContent="先填邮箱";return}
+  fetch(SB_URL+"/auth/v1/recover",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:email})})
+  .then(function(){document.getElementById("status").textContent="重置邮件已发到 "+email+"，去邮箱点链接设新密码（链接会跳回店页面，设完回来登录）"});
 });
 load();
 </script>
