@@ -982,6 +982,15 @@ renderGrid();
 <div class="acctStatus" id="payStatus"></div>
 </div>
 </div></div>
+<div class="acctOverlay" id="queryOverlay"><div class="acctBox">
+<h3>订单查询</h3>
+<p>填下单时的订单号和联系方式，就能看订单状态和发货内容。</p>
+<label>订单号</label><input id="queryNo" type="text" placeholder="如 MXXXXXXXXXX">
+<label>联系方式（下单时填的）</label><input id="queryContact" type="text">
+<button class="go" id="queryBtn" type="button">查询</button>
+<button class="plain" id="queryClose" type="button">关闭</button>
+<div id="queryResult"></div>
+</div></div>
 <div id="acctToast"></div>
 <script>
 (function(){
@@ -1006,7 +1015,7 @@ function refresh(){
 function openAcct(){refresh();document.getElementById("acctOverlay").style.display="flex"}
 btn.addEventListener("click",openAcct);
 document.getElementById("acctClose").addEventListener("click",function(){document.getElementById("acctOverlay").style.display="none"});
-["acctOverlay","checkoutOverlay"].forEach(function(id){
+["acctOverlay","checkoutOverlay","queryOverlay"].forEach(function(id){
   var o=document.getElementById(id);
   o.addEventListener("click",function(e){if(e.target===this)this.style.display="none"});
 });
@@ -1048,8 +1057,6 @@ document.getElementById("acctOrdersBtn").addEventListener("click",function(){
 /* checkout */
 var curOrder=null;
 function openCheckout(text){
-  var s=session();
-  if(!s){toast("先登录再下单");openAcct();return}
   if(!text||text.indexOf("商品")<0){toast("先选商品");return}
   var m=text.match(/合计：¥\s*([\d.]+)/);
   if(!m){toast("这个商品价格待定，加微信确认");return}
@@ -1075,15 +1082,17 @@ addBuyButton("copyOrder","orderPreview","立即购买");
 addBuyButton("copyCartOrder","cartPreview","立即下单");
 document.getElementById("checkoutCancel").addEventListener("click",function(){document.getElementById("checkoutOverlay").style.display="none"});
 document.getElementById("checkoutSubmit").addEventListener("click",function(){
-  var s=session();if(!s||!curOrder)return;
+  var s=session();if(!curOrder)return;
   var contact=document.getElementById("checkoutContact").value.trim();
   var note=document.getElementById("checkoutNote").value.trim();
   var st=document.getElementById("checkoutStatus");
   if(!contact){st.textContent="联系方式必填";return}
   var orderNo="M"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*900+100);
   st.textContent="提交中…";
-  fetch(SB_URL+"/rest/v1/orders",{method:"POST",headers:Object.assign(headers(s),{"Prefer":"return=representation"}),
-    body:JSON.stringify({user_id:s.user.id,email:s.user.email,items:curOrder.text,total:curOrder.total,order_no:orderNo,contact:contact,note:note,status:"待付款"})
+  curOrder.contact=contact;
+  var hdrs=s?headers(s):{"apikey":SB_KEY,"Content-Type":"application/json"};
+  fetch(SB_URL+"/rest/v1/orders",{method:"POST",headers:Object.assign(hdrs,{"Prefer":"return=representation"}),
+    body:JSON.stringify({user_id:s?s.user.id:null,email:s?s.user.email:(contact.indexOf("@")>=0?contact:null),items:curOrder.text,total:curOrder.total,order_no:orderNo,contact:contact,note:note,status:"待付款"})
   }).then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
   .then(function(x){
     if(!x.ok){st.textContent="提交失败，请重试";return}
@@ -1097,18 +1106,40 @@ document.getElementById("checkoutSubmit").addEventListener("click",function(){
   }).catch(function(){st.textContent="连不上服务器，请重试"});
 });
 document.getElementById("payDone").addEventListener("click",function(){
-  var s=session();if(!s||!curOrder||!curOrder.id)return;
+  var s=session();if(!curOrder||!curOrder.id)return;
   var st=document.getElementById("payStatus");st.textContent="提交中…";
-  fetch(SB_URL+"/rest/v1/orders?id=eq."+curOrder.id,{method:"PATCH",headers:Object.assign(headers(s),{"Prefer":"return=minimal"}),
-    body:JSON.stringify({status:"待确认付款"})
-  }).then(function(r){
+  var req=s?fetch(SB_URL+"/rest/v1/orders?id=eq."+curOrder.id,{method:"PATCH",headers:Object.assign(headers(s),{"Prefer":"return=minimal"}),body:JSON.stringify({status:"待确认付款"})})
+    :fetch(SB_URL+"/rest/v1/rpc/mark_paid",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_order_no:curOrder.orderNo,p_contact:curOrder.contact})});
+  req.then(function(r){
     if(r.ok){st.textContent="已通知店主确认，确认后发货内容会出现在「我的订单」里。";toast("已提交，等待确认");document.getElementById("payLater").textContent="关闭"}
     else st.textContent="提交失败，请加微信客服 Jiang-200312";
   }).catch(function(){st.textContent="提交失败，请加微信客服 Jiang-200312"});
 });
 document.getElementById("payLater").addEventListener("click",function(){
   document.getElementById("checkoutOverlay").style.display="none";
-  toast("订单已保存，在账号里能看到");
+  toast("订单已保存，用订单号+联系方式在「订单查询」里看");
+});
+var qbtn=document.createElement("button");
+qbtn.type="button";qbtn.className="btn";qbtn.textContent="订单查询";qbtn.style.whiteSpace="nowrap";
+btn.parentNode.insertBefore(qbtn,btn);
+qbtn.addEventListener("click",function(){document.getElementById("queryOverlay").style.display="flex"});
+document.getElementById("queryClose").addEventListener("click",function(){document.getElementById("queryOverlay").style.display="none"});
+document.getElementById("queryBtn").addEventListener("click",function(){
+  var no=document.getElementById("queryNo").value.trim();
+  var ct=document.getElementById("queryContact").value.trim();
+  var box=document.getElementById("queryResult");
+  if(!no||!ct){box.innerHTML='<div class="acctOrder">订单号和联系方式都要填</div>';return}
+  box.innerHTML="查询中…";
+  fetch(SB_URL+"/rest/v1/rpc/query_order",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify({p_order_no:no,p_contact:ct})})
+  .then(function(r){return r.json()}).then(function(rows){
+    if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="acctOrder">没查到，检查订单号和联系方式是不是下单时填的那个。</div>';return}
+    var o=rows[0];
+    var h='<div class="acctOrder">'+new Date(o.created_at).toLocaleString("zh-CN")+' <span class="st">'+esc(o.status)+"</span>\n订单号："+esc(o.order_no)+"\n"+esc(String(o.items||"").replace(/\n（发送给客服微信[^）]*）/,""));
+    if(o.delivery)h+='<div class="delivery">发货内容：\n'+esc(o.delivery)+"</div>";
+    else h+="\n\n发货内容：店主确认付款后会显示在这里。";
+    box.innerHTML=h+"</div>";
+  }).catch(function(){box.innerHTML="查询失败，请重试"});
 });
 refresh();
 })();
