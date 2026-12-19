@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>55445 jiang 店主后台</title>
+<style>
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f6f6f6;color:#111}
+.wrap{max-width:720px;margin:0 auto;padding:18px}
+.card{background:#fff;border-radius:16px;padding:18px;margin-bottom:14px}
+h1{font-size:22px;margin:4px 0 14px}
+label{display:block;font-size:13px;margin:12px 0 5px}
+input,textarea,select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:16px;font-family:inherit}
+button{padding:11px 16px;border:0;border-radius:10px;font-size:15px;cursor:pointer;margin-top:12px}
+.go{background:#07c160;color:#fff;width:100%}
+.plain{background:#f0f0f0}
+.order{white-space:pre-wrap;word-break:break-all;font-size:14px;line-height:1.65}
+.st{display:inline-block;background:#fff4e5;color:#b25e00;border-radius:999px;padding:1px 9px;font-size:12px}
+#status{font-size:13px;color:#555;margin-top:10px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>店主后台 · 订单管理</h1>
+<div class="card" id="loginCard">
+<p style="color:#666;font-size:13px;margin:0">用店主账号登录后看全部订单、确认付款、填发货内容。</p>
+<label>邮箱</label><input id="email" type="email" autocomplete="email">
+<label>密码</label><input id="pass" type="password" autocomplete="current-password">
+<button class="go" id="loginBtn" type="button">登录</button>
+<div id="status"></div>
+</div>
+<div id="orders"></div>
+</div>
+<script>
+var SB_URL="https://dwohxoeluzukfwwcpyon.supabase.co";
+var SB_KEY="sb_publishable_M4QtyrGCnaHp-XPDCwneNQ_wHH5TeUJ";
+function session(){try{return JSON.parse(localStorage.getItem("mike-store-session")||"null")}catch(e){return null}}
+function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
+function headers(s){return{"apikey":SB_KEY,"Authorization":"Bearer "+s.access_token,"Content-Type":"application/json"}}
+function load(){
+  var s=session();if(!s)return;
+  document.getElementById("status").textContent="已登录："+s.user.email+"，加载订单中…";
+  fetch(SB_URL+"/rest/v1/orders?select=*&order=created_at.desc&limit=50",{headers:headers(s)})
+  .then(function(r){return r.json()}).then(function(rows){
+    var box=document.getElementById("orders");
+    if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="card">还没有订单（如果刚有客人下单却看不到，说明登录的不是店主账号）。</div>';return}
+    document.getElementById("status").textContent="已登录："+s.user.email+"，共 "+rows.length+" 单";
+    box.innerHTML=rows.map(function(o){
+      var d=new Date(o.created_at);
+      return '<div class="card"><div class="order">'+d.toLocaleString("zh-CN")+' <span class="st">'+esc(o.status)+"</span>\n"
+        +(o.order_no?"订单号："+esc(o.order_no)+"\n":"")
+        +"客人邮箱："+esc(o.email)+"\n联系方式："+esc(o.contact||"")+(o.note?"\n备注："+esc(o.note):"")+"\n"
+        +esc(o.items)+"</div>"
+        +'<label>状态</label><select id="st-'+o.id+'">'
+        +["待付款","待确认付款","已付款待发货","已发货","已取消"].map(function(v){return '<option'+(v===o.status?" selected":"")+">"+v+"</option>"}).join("")
+        +'</select><label>发货内容（卡密/账号，客人能在订单里看到）</label>'
+        +'<textarea id="dl-'+o.id+'" rows="3">'+esc(o.delivery||"")+"</textarea>"
+        +'<button class="go" type="button" onclick="saveOrder(\''+o.id+'\')">保存（改状态/发货）</button></div>';
+    }).join("");
+  }).catch(function(){document.getElementById("status").textContent="加载失败"});
+}
+function saveOrder(id){
+  var s=session();if(!s)return;
+  var status=document.getElementById("st-"+id).value;
+  var delivery=document.getElementById("dl-"+id).value;
+  if(delivery.trim()&&status!=="已发货"&&confirm("填了发货内容，要把状态改成已发货吗？"))status="已发货";
+  fetch(SB_URL+"/rest/v1/orders?id=eq."+id,{method:"PATCH",headers:Object.assign(headers(s),{"Prefer":"return=minimal"}),
+    body:JSON.stringify({status:status,delivery:delivery})
+  }).then(function(r){alert(r.ok?"已保存":"保存失败");if(r.ok)load()});
+}
+document.getElementById("loginBtn").addEventListener("click",function(){
+  var email=document.getElementById("email").value.trim();
+  var pass=document.getElementById("pass").value;
+  fetch(SB_URL+"/auth/v1/token?grant_type=password",{method:"POST",
+    headers:{"apikey":SB_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify({email:email,password:pass})})
+  .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+  .then(function(x){
+    if(!x.ok){document.getElementById("status").textContent="登录失败";return}
+    localStorage.setItem("mike-store-session",JSON.stringify(x.d));load();
+  });
+});
+load();
+</script>
+</body>
+</html>

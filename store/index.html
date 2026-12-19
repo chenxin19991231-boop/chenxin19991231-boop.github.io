@@ -922,25 +922,30 @@ $("q").addEventListener("input", renderGrid);
 renderCats();
 renderGrid();
 </script>
-<!-- mike-store account system -->
+<!-- mike-store account + checkout system -->
 <style>
 #accountBtn{white-space:nowrap}
-#acctOverlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:none;align-items:flex-end;justify-content:center}
-#acctBox{background:#fff;color:#111;width:100%;max-width:430px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:22px;box-sizing:border-box;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-#acctBox h3{margin:0 0 4px;font-size:20px}
-#acctBox p{margin:0 0 14px;color:#666;font-size:13px}
-#acctBox label{display:block;font-size:13px;margin:12px 0 5px}
-#acctBox input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:16px}
-#acctBox button{width:100%;padding:12px;border:0;border-radius:10px;font-size:15px;margin-top:12px;cursor:pointer}
-#acctBox .go{background:#07c160;color:#fff}
-#acctBox .plain{background:#f0f0f0;color:#111}
-#acctStatus{margin-top:14px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.acctOverlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:none;align-items:flex-end;justify-content:center}
+.acctBox{background:#fff;color:#111;width:100%;max-width:460px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:22px;box-sizing:border-box;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.acctBox h3{margin:0 0 4px;font-size:20px}
+.acctBox p{margin:0 0 12px;color:#666;font-size:13px;line-height:1.6}
+.acctBox label{display:block;font-size:13px;margin:12px 0 5px}
+.acctBox input,.acctBox textarea{width:100%;box-sizing:border-box;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:16px;font-family:inherit}
+.acctBox button{width:100%;padding:12px;border:0;border-radius:10px;font-size:15px;margin-top:12px;cursor:pointer}
+.acctBox .go{background:#07c160;color:#fff;font-weight:600}
+.acctBox .plain{background:#f0f0f0;color:#111}
+.acctStatus{margin-top:14px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
 .acctOrder{border:1px solid #eee;border-radius:12px;padding:12px;margin-top:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.acctOrder .st{display:inline-block;background:#fff4e5;color:#b25e00;border-radius:999px;padding:1px 9px;font-size:12px}
+.acctOrder .delivery{background:#f0faf3;border-radius:8px;padding:8px;margin-top:8px}
+#payQr{width:220px;height:220px;object-fit:contain;display:block;margin:10px auto;border:1px solid #eee;border-radius:12px}
+.payAmount{text-align:center;font-size:30px;font-weight:700;margin:6px 0}
+.payNo{text-align:center;color:#666;font-size:13px}
 #acctToast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:10000;display:none;max-width:88vw;text-align:center}
 </style>
-<div id="acctOverlay"><div id="acctBox">
+<div class="acctOverlay" id="acctOverlay"><div class="acctBox">
 <h3>我的账号</h3>
-<p>登录后复制订单信息会自动存进你的账号，可在这里看订单记录。付款仍走微信。</p>
+<p>登录后可站内下单，在这里看订单和发货内容。</p>
 <div id="acctForm">
 <label>邮箱</label><input id="acctEmail" type="email" autocomplete="email" placeholder="you@example.com">
 <label>密码（至少 6 位）</label><input id="acctPass" type="password" autocomplete="current-password" placeholder="设置密码">
@@ -950,8 +955,32 @@ renderGrid();
 <button class="plain" id="acctOrdersBtn" type="button" style="display:none">查看我的订单</button>
 <button class="plain" id="acctLogout" type="button" style="display:none">退出登录</button>
 <button class="plain" id="acctClose" type="button">关闭</button>
-<div id="acctStatus"></div>
+<div class="acctStatus" id="acctStatus"></div>
 <div id="acctOrders"></div>
+</div></div>
+
+<div class="acctOverlay" id="checkoutOverlay"><div class="acctBox">
+<div id="checkoutStep1">
+<h3>确认订单</h3>
+<div class="acctOrder" id="checkoutItems"></div>
+<label>联系方式（微信 / QQ / 邮箱，必填）</label>
+<input id="checkoutContact" type="text" placeholder="发货和售后联系你用">
+<label>备注（代充类填要充值的账号等）</label>
+<textarea id="checkoutNote" rows="2" placeholder="没有可不填"></textarea>
+<button class="go" id="checkoutSubmit" type="button">提交订单</button>
+<button class="plain" id="checkoutCancel" type="button">取消</button>
+<div class="acctStatus" id="checkoutStatus"></div>
+</div>
+<div id="checkoutStep2" style="display:none">
+<h3>扫码付款</h3>
+<div class="payAmount" id="payAmount"></div>
+<div class="payNo" id="payOrderNo"></div>
+<img id="payQr" alt="微信收款码">
+<p style="text-align:center">用微信扫一扫付款，金额按上面数字填，<b>备注填订单号</b>。<br>付完点下面按钮，店主确认后在「我的订单」里发货。</p>
+<button class="go" id="payDone" type="button">我已付款</button>
+<button class="plain" id="payLater" type="button">稍后付款（订单已保存）</button>
+<div class="acctStatus" id="payStatus"></div>
+</div>
 </div></div>
 <div id="acctToast"></div>
 <script>
@@ -959,7 +988,9 @@ renderGrid();
 var SB_URL="https://dwohxoeluzukfwwcpyon.supabase.co";
 var SB_KEY="sb_publishable_M4QtyrGCnaHp-XPDCwneNQ_wHH5TeUJ";
 function session(){try{return JSON.parse(localStorage.getItem("mike-store-session")||"null")}catch(e){return null}}
-function toast(t){var el=document.getElementById("acctToast");el.textContent=t;el.style.display="block";setTimeout(function(){el.style.display="none"},2600)}
+function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+function toast(t){var el=document.getElementById("acctToast");el.textContent=t;el.style.display="block";setTimeout(function(){el.style.display="none"},2800)}
+function headers(s){return{"apikey":SB_KEY,"Authorization":"Bearer "+s.access_token,"Content-Type":"application/json"}}
 var btn=document.createElement("button");
 btn.id="accountBtn";btn.type="button";btn.className="btn";
 var top=document.getElementById("topContact");
@@ -972,9 +1003,13 @@ function refresh(){
   document.getElementById("acctLogout").style.display=s?"block":"none";
   document.getElementById("acctStatus").textContent=s&&s.user?("已登录："+s.user.email):"还没登录";
 }
-btn.addEventListener("click",function(){refresh();document.getElementById("acctOverlay").style.display="flex"});
+function openAcct(){refresh();document.getElementById("acctOverlay").style.display="flex"}
+btn.addEventListener("click",openAcct);
 document.getElementById("acctClose").addEventListener("click",function(){document.getElementById("acctOverlay").style.display="none"});
-document.getElementById("acctOverlay").addEventListener("click",function(e){if(e.target===this)this.style.display="none"});
+["acctOverlay","checkoutOverlay"].forEach(function(id){
+  var o=document.getElementById(id);
+  o.addEventListener("click",function(e){if(e.target===this)this.style.display="none"});
+});
 function auth(mode){
   var email=document.getElementById("acctEmail").value.trim();
   var pass=document.getElementById("acctPass").value;
@@ -997,32 +1032,83 @@ document.getElementById("acctLogout").addEventListener("click",function(){localS
 document.getElementById("acctOrdersBtn").addEventListener("click",function(){
   var s=session();if(!s)return;
   var box=document.getElementById("acctOrders");box.innerHTML="加载中…";
-  fetch(SB_URL+"/rest/v1/orders?select=*&order=created_at.desc&limit=20",{
-    headers:{"apikey":SB_KEY,"Authorization":"Bearer "+s.access_token}
-  }).then(function(r){return r.json()}).then(function(rows){
-    if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="acctOrder">还没有订单。选好商品点「复制订单信息」后会自动存到这里。</div>';return}
+  fetch(SB_URL+"/rest/v1/orders?select=*&order=created_at.desc&limit=20",{headers:headers(s)})
+  .then(function(r){return r.json()}).then(function(rows){
+    if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="acctOrder">还没有订单。</div>';return}
     box.innerHTML=rows.map(function(o){
       var d=new Date(o.created_at);
-      return '<div class="acctOrder">'+d.toLocaleString("zh-CN")+"　状态："+o.status+"\n"+String(o.items||"").replace(/</g,"&lt;")+"</div>";
+      var h='<div class="acctOrder">'+d.toLocaleString("zh-CN")+' <span class="st">'+esc(o.status)+"</span>\n";
+      if(o.order_no)h+="订单号："+esc(o.order_no)+"\n";
+      h+=esc(o.items);
+      if(o.delivery)h+='<div class="delivery">发货内容：\n'+esc(o.delivery)+"</div>";
+      return h+"</div>";
     }).join("");
   }).catch(function(){box.innerHTML="加载失败，请重试"});
 });
-function saveOrder(text){
+/* checkout */
+var curOrder=null;
+function openCheckout(text){
   var s=session();
-  if(!s||!s.user||!text||text.indexOf("商品")<0)return;
-  var m=text.match(/合计[：:]\s*¥?\s*([\d.]+)/);
-  fetch(SB_URL+"/rest/v1/orders",{
-    method:"POST",
-    headers:{"apikey":SB_KEY,"Authorization":"Bearer "+s.access_token,"Content-Type":"application/json","Prefer":"return=minimal"},
-    body:JSON.stringify({user_id:s.user.id,email:s.user.email,items:text,total:m?parseFloat(m[1]):null})
-  }).then(function(r){if(r.ok)toast("订单已存进你的账号")}).catch(function(){});
+  if(!s){toast("先登录再下单");openAcct();return}
+  if(!text||text.indexOf("商品")<0){toast("先选商品");return}
+  var m=text.match(/合计：¥\s*([\d.]+)/);
+  if(!m){toast("这个商品价格待定，加微信确认");return}
+  curOrder={text:text,total:parseFloat(m[1])};
+  document.getElementById("checkoutItems").textContent=text;
+  document.getElementById("checkoutStatus").textContent="";
+  document.getElementById("checkoutStep1").style.display="block";
+  document.getElementById("checkoutStep2").style.display="none";
+  document.getElementById("checkoutOverlay").style.display="flex";
 }
-[["copyOrder","orderPreview"],["copyCartOrder","cartPreview"]].forEach(function(pair){
-  var b=document.getElementById(pair[0]);
-  if(b)b.addEventListener("click",function(){
-    var p=document.getElementById(pair[1]);
-    setTimeout(function(){saveOrder(p?p.textContent:"")},50);
+function addBuyButton(afterId,previewId,label){
+  var b=document.getElementById(afterId);if(!b)return;
+  var nb=document.createElement("button");
+  nb.type="button";nb.className="btn btn-brand";nb.textContent=label;
+  nb.style.background="#07c160";
+  b.parentNode.insertBefore(nb,b);
+  nb.addEventListener("click",function(){
+    var p=document.getElementById(previewId);
+    openCheckout(p?p.textContent:"");
   });
+}
+addBuyButton("copyOrder","orderPreview","立即购买");
+addBuyButton("copyCartOrder","cartPreview","立即下单");
+document.getElementById("checkoutCancel").addEventListener("click",function(){document.getElementById("checkoutOverlay").style.display="none"});
+document.getElementById("checkoutSubmit").addEventListener("click",function(){
+  var s=session();if(!s||!curOrder)return;
+  var contact=document.getElementById("checkoutContact").value.trim();
+  var note=document.getElementById("checkoutNote").value.trim();
+  var st=document.getElementById("checkoutStatus");
+  if(!contact){st.textContent="联系方式必填";return}
+  var orderNo="M"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*900+100);
+  st.textContent="提交中…";
+  fetch(SB_URL+"/rest/v1/orders",{method:"POST",headers:Object.assign(headers(s),{"Prefer":"return=representation"}),
+    body:JSON.stringify({user_id:s.user.id,email:s.user.email,items:curOrder.text,total:curOrder.total,order_no:orderNo,contact:contact,note:note,status:"待付款"})
+  }).then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+  .then(function(x){
+    if(!x.ok){st.textContent="提交失败，请重试";return}
+    curOrder.id=x.d[0].id;curOrder.orderNo=orderNo;
+    document.getElementById("payAmount").textContent="¥"+curOrder.total;
+    document.getElementById("payOrderNo").textContent="订单号："+orderNo;
+    var qr=document.querySelector('img[alt*="收款码"]');
+    if(qr)document.getElementById("payQr").src=qr.src;
+    document.getElementById("checkoutStep1").style.display="none";
+    document.getElementById("checkoutStep2").style.display="block";
+  }).catch(function(){st.textContent="连不上服务器，请重试"});
+});
+document.getElementById("payDone").addEventListener("click",function(){
+  var s=session();if(!s||!curOrder||!curOrder.id)return;
+  var st=document.getElementById("payStatus");st.textContent="提交中…";
+  fetch(SB_URL+"/rest/v1/orders?id=eq."+curOrder.id,{method:"PATCH",headers:Object.assign(headers(s),{"Prefer":"return=minimal"}),
+    body:JSON.stringify({status:"待确认付款"})
+  }).then(function(r){
+    if(r.ok){st.textContent="已通知店主确认，确认后发货内容会出现在「我的订单」里。";toast("已提交，等待确认")}
+    else st.textContent="提交失败，请加微信客服 Jiang-200312";
+  }).catch(function(){st.textContent="提交失败，请加微信客服 Jiang-200312"});
+});
+document.getElementById("payLater").addEventListener("click",function(){
+  document.getElementById("checkoutOverlay").style.display="none";
+  toast("订单已保存，在账号里能看到");
 });
 refresh();
 })();
