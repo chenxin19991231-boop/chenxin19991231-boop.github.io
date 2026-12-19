@@ -1039,7 +1039,7 @@ document.getElementById("acctOrdersBtn").addEventListener("click",function(){
       var d=new Date(o.created_at);
       var h='<div class="acctOrder">'+d.toLocaleString("zh-CN")+' <span class="st">'+esc(o.status)+"</span>\n";
       if(o.order_no)h+="订单号："+esc(o.order_no)+"\n";
-      h+=esc(o.items);
+      if(o.contact)h+="联系方式："+esc(o.contact)+"\n";if(o.note)h+="备注："+esc(o.note)+"\n";h+=esc(String(o.items||"").replace(/\n（发送给客服微信[^）]*）/,""));
       if(o.delivery)h+='<div class="delivery">发货内容：\n'+esc(o.delivery)+"</div>";
       return h+"</div>";
     }).join("");
@@ -1053,7 +1053,7 @@ function openCheckout(text){
   if(!text||text.indexOf("商品")<0){toast("先选商品");return}
   var m=text.match(/合计：¥\s*([\d.]+)/);
   if(!m){toast("这个商品价格待定，加微信确认");return}
-  curOrder={text:text,total:parseFloat(m[1])};
+  curOrder={text:text.replace(/\n（发送给客服微信[^）]*）/,""),total:parseFloat(m[1])};
   document.getElementById("checkoutItems").textContent=text;
   document.getElementById("checkoutStatus").textContent="";
   document.getElementById("checkoutStep1").style.display="block";
@@ -1102,7 +1102,7 @@ document.getElementById("payDone").addEventListener("click",function(){
   fetch(SB_URL+"/rest/v1/orders?id=eq."+curOrder.id,{method:"PATCH",headers:Object.assign(headers(s),{"Prefer":"return=minimal"}),
     body:JSON.stringify({status:"待确认付款"})
   }).then(function(r){
-    if(r.ok){st.textContent="已通知店主确认，确认后发货内容会出现在「我的订单」里。";toast("已提交，等待确认")}
+    if(r.ok){st.textContent="已通知店主确认，确认后发货内容会出现在「我的订单」里。";toast("已提交，等待确认");document.getElementById("payLater").textContent="关闭"}
     else st.textContent="提交失败，请加微信客服 Jiang-200312";
   }).catch(function(){st.textContent="提交失败，请加微信客服 Jiang-200312"});
 });
