@@ -36,6 +36,9 @@ button{padding:11px 16px;border:0;border-radius:10px;font-size:15px;cursor:point
 <button class="go" id="newPassBtn" type="button">保存新密码</button>
 <div id="newPassStatus" style="font-size:13px;color:#555;margin-top:10px"></div>
 </div>
+<div class="card"><input id="searchBox" placeholder="搜订单号/联系方式/商品" oninput="render()" style="width:100%;padding:10px;margin-bottom:8px;box-sizing:border-box">
+<select id="statusFilter" onchange="render()" style="width:100%;padding:10px"><option value="">全部状态</option><option>待付款</option><option>待确认付款</option><option>已付款待发货</option><option>已发货</option><option>已取消</option></select>
+<button class="go" type="button" onclick="load()" style="margin-top:8px">刷新订单</button></div>
 <div id="orders"></div>
 </div>
 <script>
@@ -44,16 +47,30 @@ var SB_KEY="sb_publishable_M4QtyrGCnaHp-XPDCwneNQ_wHH5TeUJ";
 function session(){try{return JSON.parse(localStorage.getItem("mike-store-session")||"null")}catch(e){return null}}
 function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
 function headers(s){return{"apikey":SB_KEY,"Authorization":"Bearer "+s.access_token,"Content-Type":"application/json"}}
-function load(){
-  var s=session();if(!s)return;
+function ensureSession(cb){var s=session();if(!s||!s.refresh_token){cb(s);return}
+  var exp=s.expires_at?s.expires_at*1000:0;if(exp&&exp-Date.now()>60000){cb(s);return}
+  fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:s.refresh_token})})
+  .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+  .then(function(x){if(x.ok&&x.d.access_token){localStorage.setItem("mike-store-session",JSON.stringify(x.d));cb(x.d)}else{localStorage.removeItem("mike-store-session");cb(null)}})
+  .catch(function(){cb(s)});}
+var allRows=[];
+function load(){ensureSession(function(s){if(!s){document.getElementById("status").textContent="还没登录或登录已过期，请登录";return}
   document.getElementById("status").textContent="已登录："+s.user.email+"，加载订单中…";
-  fetch(SB_URL+"/rest/v1/orders?select=*&order=created_at.desc&limit=50",{headers:headers(s)})
+  fetch(SB_URL+"/rest/v1/orders?select=*&order=created_at.desc&limit=200",{headers:headers(s)})
   .then(function(r){return r.json()}).then(function(rows){
     var box=document.getElementById("orders");
     if(!Array.isArray(rows)){document.getElementById("status").textContent="登录已过期或无权限，请重新登录";box.innerHTML="";return}
     if(!rows.length){box.innerHTML='<div class="card">还没有订单（如果刚有客人下单却看不到，说明登录的不是店主账号）。</div>';return}
     document.getElementById("status").textContent="已登录："+s.user.email+"，共 "+rows.length+" 单";
-    box.innerHTML=rows.map(function(o){
+    allRows=rows;render();
+  }).catch(function(){document.getElementById("status").textContent="加载失败"});
+});}
+function render(){var q=(document.getElementById("searchBox")||{}).value||"";q=q.trim().toLowerCase();
+  var sf=(document.getElementById("statusFilter")||{}).value||"";
+  var rows=allRows.filter(function(o){return(!sf||o.status===sf)&&(!q||JSON.stringify(o).toLowerCase().indexOf(q)>=0)});
+  var box=document.getElementById("orders");
+  if(!rows.length){box.innerHTML='<div class="card">没有符合的订单。</div>';return}
+  box.innerHTML=rows.map(function(o){
       var d=new Date(o.created_at);
       return '<div class="card"><div class="order">'+d.toLocaleString("zh-CN")+' <span class="st">'+esc(o.status)+"</span>\n"
         +(o.order_no?"订单号："+esc(o.order_no)+"\n":"")
@@ -64,9 +81,7 @@ function load(){
         +'</select><label>发货内容（卡密/账号，客人能在订单里看到）</label>'
         +'<textarea id="dl-'+o.id+'" rows="3">'+esc(o.delivery||"")+"</textarea>"
         +'<button class="go" type="button" onclick="saveOrder(\''+o.id+'\')">保存（改状态/发货）</button></div>';
-    }).join("");
-  }).catch(function(){document.getElementById("status").textContent="加载失败"});
-}
+    }).join("");}
 function saveOrder(id){
   var s=session();if(!s)return;
   var status=document.getElementById("st-"+id).value;

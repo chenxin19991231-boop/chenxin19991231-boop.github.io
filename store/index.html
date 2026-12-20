@@ -1000,6 +1000,13 @@ function session(){try{return JSON.parse(localStorage.getItem("mike-store-sessio
 function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 function toast(t){var el=document.getElementById("acctToast");el.textContent=t;el.style.display="block";setTimeout(function(){el.style.display="none"},2800)}
 function headers(s){return{"apikey":SB_KEY,"Authorization":"Bearer "+s.access_token,"Content-Type":"application/json"}}
+function ensureSession(cb){var s=session();if(!s||!s.refresh_token){cb(s);return}
+  var exp=s.expires_at?s.expires_at*1000:0;
+  if(exp&&exp-Date.now()>60000){cb(s);return}
+  fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:s.refresh_token})})
+  .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+  .then(function(x){if(x.ok&&x.d.access_token){localStorage.setItem("mike-store-session",JSON.stringify(x.d));cb(x.d)}else{localStorage.removeItem("mike-store-session");refresh();cb(null)}})
+  .catch(function(){cb(s)});}
 var btn=document.createElement("button");
 btn.id="accountBtn";btn.type="button";btn.className="btn";
 var top=document.getElementById("topContact");
@@ -1039,8 +1046,8 @@ document.getElementById("acctRegister").addEventListener("click",function(){auth
 document.getElementById("acctLogin").addEventListener("click",function(){auth("login")});
 document.getElementById("acctLogout").addEventListener("click",function(){localStorage.removeItem("mike-store-session");document.getElementById("acctOrders").innerHTML="";refresh()});
 document.getElementById("acctOrdersBtn").addEventListener("click",function(){
-  var s=session();if(!s)return;
   var box=document.getElementById("acctOrders");box.innerHTML="加载中…";
+  ensureSession(function(s){if(!s){box.innerHTML='<div class="acctOrder">登录已过期，请重新登录。</div>';return}
   fetch(SB_URL+"/rest/v1/orders?select=*&order=created_at.desc&limit=20",{headers:headers(s)})
   .then(function(r){return r.json()}).then(function(rows){
     if(!Array.isArray(rows)||!rows.length){box.innerHTML='<div class="acctOrder">还没有订单。</div>';return}
@@ -1053,6 +1060,7 @@ document.getElementById("acctOrdersBtn").addEventListener("click",function(){
       return h+"</div>";
     }).join("");
   }).catch(function(){box.innerHTML="加载失败，请重试"});
+  });
 });
 /* checkout */
 var curOrder=null;
@@ -1082,13 +1090,13 @@ addBuyButton("copyOrder","orderPreview","立即购买");
 addBuyButton("copyCartOrder","cartPreview","立即下单");
 document.getElementById("checkoutCancel").addEventListener("click",function(){document.getElementById("checkoutOverlay").style.display="none"});
 document.getElementById("checkoutSubmit").addEventListener("click",function(){
-  var submitBtn=this;if(submitBtn.disabled)return;submitBtn.disabled=true;setTimeout(function(){submitBtn.disabled=false},4000);
-  var s=session();if(!curOrder)return;
+  var submitBtn=this;if(submitBtn.disabled)return;if(!curOrder)return;submitBtn.disabled=true;setTimeout(function(){submitBtn.disabled=false},4000);
+  ensureSession(function(s){
   var contact=document.getElementById("checkoutContact").value.trim();
   var note=document.getElementById("checkoutNote").value.trim();
   var st=document.getElementById("checkoutStatus");
-  if(!contact){st.textContent="联系方式必填";return}
-  var orderNo="M"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*900+100);
+  if(!contact){st.textContent="联系方式必填";return} if(contact.length>60||note.length>200){st.textContent="联系方式或备注太长";return}
+  var orderNo="M"+Date.now().toString(36).toUpperCase()+Array.from(crypto.getRandomValues(new Uint8Array(6))).map(function(b){return "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b%31]}).join("");
   st.textContent="提交中…";
   curOrder.contact=contact;curOrder.id=crypto.randomUUID?crypto.randomUUID():orderNo;
   var hdrs=s?headers(s):{"apikey":SB_KEY,"Content-Type":"application/json"};
@@ -1105,10 +1113,11 @@ document.getElementById("checkoutSubmit").addEventListener("click",function(){
     document.getElementById("checkoutStep1").style.display="none";
     document.getElementById("checkoutStep2").style.display="block";
   }).catch(function(){st.textContent="连不上服务器，请重试"});
+  });
 });
 document.getElementById("payDone").addEventListener("click",function(){
   var payBtn=this;if(payBtn.disabled)return;payBtn.disabled=true;setTimeout(function(){payBtn.disabled=false},4000);
-  var s=session();if(!curOrder||!curOrder.id)return;
+  if(!curOrder||!curOrder.id)return; ensureSession(function(s){
   var st=document.getElementById("payStatus");st.textContent="提交中…";
   var req=s?fetch(SB_URL+"/rest/v1/orders?id=eq."+curOrder.id,{method:"PATCH",headers:Object.assign(headers(s),{"Prefer":"return=minimal"}),body:JSON.stringify({status:"待确认付款"})})
     :fetch(SB_URL+"/rest/v1/rpc/mark_paid",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({p_order_no:curOrder.orderNo,p_contact:curOrder.contact})});
@@ -1116,6 +1125,7 @@ document.getElementById("payDone").addEventListener("click",function(){
     if(r.ok){st.textContent="已通知店主确认，确认后发货内容会出现在「订单查询」里（订单号+联系方式）。";toast("已提交，等待确认");document.getElementById("payLater").textContent="关闭"}
     else st.textContent="提交失败，请加微信客服 Jiang-200312";
   }).catch(function(){st.textContent="提交失败，请加微信客服 Jiang-200312"});
+  });
 });
 document.getElementById("payLater").addEventListener("click",function(){
   document.getElementById("checkoutOverlay").style.display="none";
