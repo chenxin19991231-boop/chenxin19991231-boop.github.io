@@ -996,7 +996,9 @@ renderGrid();
 (function(){
 var SB_URL="https://dwohxoeluzukfwwcpyon.supabase.co";
 var SB_KEY="sb_publishable_M4QtyrGCnaHp-XPDCwneNQ_wHH5TeUJ";
-function session(){try{return JSON.parse(localStorage.getItem("mike-store-session")||"null")}catch(e){return null}}
+function session(){try{var v=localStorage.getItem("mike-store-session")||sessionStorage.getItem("mike-store-session");if(!v)return null;var s=JSON.parse(v);if(s._keep&&s._savedAt&&Date.now()-s._savedAt>30*864e5){localStorage.removeItem("mike-store-session");return null}return s}catch(e){return null}}
+function setSession(d,keep){var prev=session();if(keep===undefined)keep=prev?!!prev._keep:true;d._keep=keep;d._savedAt=keep?(prev&&prev._savedAt?prev._savedAt:Date.now()):Date.now();localStorage.removeItem("mike-store-session");sessionStorage.removeItem("mike-store-session");(keep?localStorage:sessionStorage).setItem("mike-store-session",JSON.stringify(d))}
+function clearSession(){localStorage.removeItem("mike-store-session");sessionStorage.removeItem("mike-store-session")}
 function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 function toast(t){var el=document.getElementById("acctToast");el.textContent=t;el.style.display="block";setTimeout(function(){el.style.display="none"},2800)}
 function headers(s){return{"apikey":SB_KEY,"Authorization":"Bearer "+s.access_token,"Content-Type":"application/json"}}
@@ -1005,7 +1007,7 @@ function ensureSession(cb){var s=session();if(!s||!s.refresh_token){cb(s);return
   if(exp&&exp-Date.now()>60000){cb(s);return}
   fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:s.refresh_token})})
   .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
-  .then(function(x){if(x.ok&&x.d.access_token){localStorage.setItem("mike-store-session",JSON.stringify(x.d));cb(x.d)}else{localStorage.removeItem("mike-store-session");refresh();cb(null)}})
+  .then(function(x){if(x.ok&&x.d.access_token){setSession(x.d);cb(x.d)}else{clearSession();refresh();cb(null)}})
   .catch(function(){cb(s)});}
 var btn=document.createElement("button");
 btn.id="accountBtn";btn.type="button";btn.className="btn";
@@ -1038,13 +1040,13 @@ function auth(mode){
   }).then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
   .then(function(x){
     if(!x.ok){st.textContent="失败："+(x.d.msg||x.d.message||x.d.error_description||"请重试");return}
-    if(x.d.access_token){localStorage.setItem("mike-store-session",JSON.stringify(x.d));refresh();toast("登录成功")}
+    if(x.d.access_token){setSession(x.d,document.getElementById("acctKeep").checked);refresh();toast("登录成功")}
     else{st.textContent="注册成功，请点登录"}
   }).catch(function(){st.textContent="连不上服务器，请重试"});
 }
 document.getElementById("acctRegister").addEventListener("click",function(){auth("signup")});
 document.getElementById("acctLogin").addEventListener("click",function(){auth("login")});
-document.getElementById("acctLogout").addEventListener("click",function(){localStorage.removeItem("mike-store-session");document.getElementById("acctOrders").innerHTML="";refresh()});
+document.getElementById("acctLogout").addEventListener("click",function(){clearSession();document.getElementById("acctOrders").innerHTML="";refresh()});
 document.getElementById("acctOrdersBtn").addEventListener("click",function(){
   var box=document.getElementById("acctOrders");box.innerHTML="加载中…";
   ensureSession(function(s){if(!s){box.innerHTML='<div class="acctOrder">登录已过期，请重新登录。</div>';return}

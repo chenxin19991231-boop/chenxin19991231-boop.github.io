@@ -26,6 +26,7 @@ button{padding:11px 16px;border:0;border-radius:10px;font-size:15px;cursor:point
 <p style="color:#666;font-size:13px;margin:0">用店主账号登录后看全部订单、确认付款、填发货内容。</p>
 <label>邮箱</label><input id="email" type="email" autocomplete="email">
 <label>密码</label><input id="pass" type="password" autocomplete="current-password">
+<label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px"><input id="keepLogin" type="checkbox" checked style="width:auto">30天内保持登录</label>
 <button class="go" id="loginBtn" type="button">登录</button>
 <button class="plain" id="resetBtn" type="button" style="width:100%">忘记密码，发重置邮件</button>
 <div id="status"></div>
@@ -44,14 +45,16 @@ button{padding:11px 16px;border:0;border-radius:10px;font-size:15px;cursor:point
 <script>
 var SB_URL="https://dwohxoeluzukfwwcpyon.supabase.co";
 var SB_KEY="sb_publishable_M4QtyrGCnaHp-XPDCwneNQ_wHH5TeUJ";
-function session(){try{return JSON.parse(localStorage.getItem("mike-store-session")||"null")}catch(e){return null}}
+function session(){try{var v=localStorage.getItem("mike-store-session")||sessionStorage.getItem("mike-store-session");if(!v)return null;var s=JSON.parse(v);if(s._keep&&s._savedAt&&Date.now()-s._savedAt>30*864e5){localStorage.removeItem("mike-store-session");return null}return s}catch(e){return null}}
+function setSession(d,keep){var prev=session();if(keep===undefined)keep=prev?!!prev._keep:true;d._keep=keep;d._savedAt=keep?(prev&&prev._savedAt?prev._savedAt:Date.now()):Date.now();localStorage.removeItem("mike-store-session");sessionStorage.removeItem("mike-store-session");(keep?localStorage:sessionStorage).setItem("mike-store-session",JSON.stringify(d))}
+function clearSession(){localStorage.removeItem("mike-store-session");sessionStorage.removeItem("mike-store-session")}
 function esc(t){return String(t||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
 function headers(s){return{"apikey":SB_KEY,"Authorization":"Bearer "+s.access_token,"Content-Type":"application/json"}}
 function ensureSession(cb){var s=session();if(!s||!s.refresh_token){cb(s);return}
   var exp=s.expires_at?s.expires_at*1000:0;if(exp&&exp-Date.now()>60000){cb(s);return}
   fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:s.refresh_token})})
   .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
-  .then(function(x){if(x.ok&&x.d.access_token){localStorage.setItem("mike-store-session",JSON.stringify(x.d));cb(x.d)}else{localStorage.removeItem("mike-store-session");cb(null)}})
+  .then(function(x){if(x.ok&&x.d.access_token){setSession(x.d);cb(x.d)}else{clearSession();cb(null)}})
   .catch(function(){cb(s)});}
 var allRows=[];
 function load(){ensureSession(function(s){if(!s){document.getElementById("status").textContent="还没登录或登录已过期，请登录";return}
@@ -100,7 +103,7 @@ document.getElementById("loginBtn").addEventListener("click",function(){
   .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
   .then(function(x){
     if(!x.ok){document.getElementById("status").textContent="登录失败："+(x.d.msg||x.d.message||x.d.error_description||"邮箱或密码不对");return}
-    localStorage.setItem("mike-store-session",JSON.stringify(x.d));load();
+    setSession(x.d,document.getElementById("keepLogin").checked);load();
   });
 });
 document.getElementById("resetBtn").addEventListener("click",function(){
